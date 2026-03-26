@@ -44,7 +44,8 @@
                                 <th>User ID</th>
                                 <th>Judul</th>
                                 <th>Status</th>
-                                <th>Aksi</th> </tr>
+                                <th>Aksi</th>
+                            </tr>
                         </thead>
                         <tbody id="ticketTableBody">
                             </tbody>
@@ -56,109 +57,92 @@
 </div>
 
 <script>
-    // URL API Backend kita
-    const apiUrl = 'http://localhost:3000/api/tickets';
-
-    // 1. Fungsi MENGAMBIL dan MENAMPILKAN data tiket (READ)
-    async function loadTickets() {
-        try {
-            const response = await fetch(apiUrl);
-            const data = await response.json();
-            const tableBody = document.getElementById('ticketTableBody');
-            
-            // Kosongkan tabel sebelum diisi data baru
-            tableBody.innerHTML = ''; 
-
-            data.data.forEach(ticket => {
-                // Atur warna badge berdasarkan status
-                let statusBadge = ticket.status === 'Open' 
-                    ? `<span class="badge bg-warning text-dark">Open</span>` 
-                    : `<span class="badge bg-success">Resolved</span>`;
-
-                // Buat tombol Selesaikan (Hanya muncul jika status masih Open)
-                let actionButton = ticket.status === 'Open'
-                    ? `<button class="btn btn-sm btn-outline-success mb-1" onclick="resolveTicket(${ticket.id})">Selesaikan ✔️</button>`
-                    : ``;
-
-                // Tambahkan tombol Hapus di sebelah tombol Selesaikan (muncul di semua status)
-                actionButton += ` <button class="btn btn-sm btn-outline-danger mb-1" onclick="deleteTicket(${ticket.id})">Hapus 🗑️</button>`;
-
-                // Rangkai baris HTML untuk dimasukkan ke tabel
-                const row = `<tr>
-                    <td>${ticket.id}</td>
-                    <td>${ticket.user_id}</td>
-                    <td>${ticket.judul_masalah}</td>
-                    <td>${statusBadge}</td>
-                    <td>${actionButton}</td>
-                </tr>`;
-                tableBody.innerHTML += row;
-            });
-        } catch (error) {
-            console.error('Gagal memuat tiket:', error);
-        }
+    // Fungsi untuk mengambil data dari Local Storage
+    function getTickets() {
+        const tickets = localStorage.getItem('tickets');
+        return tickets ? JSON.parse(tickets) : [];
     }
 
-    // 2. Fungsi MENAMBAH tiket baru (CREATE)
-    document.getElementById('ticketForm').addEventListener('submit', async function(e) {
+    // Fungsi untuk menyimpan data ke Local Storage
+    function saveTickets(tickets) {
+        localStorage.setItem('tickets', JSON.stringify(tickets));
+    }
+
+    // 1. Fungsi READ
+    function loadTickets() {
+        const tickets = getTickets();
+        const tableBody = document.getElementById('ticketTableBody');
+        tableBody.innerHTML = ''; 
+
+        tickets.forEach(ticket => {
+            let statusBadge = ticket.status === 'Open' 
+                ? `<span class="badge bg-warning text-dark">Open</span>` 
+                : `<span class="badge bg-success">Resolved</span>`;
+
+            let actionButton = ticket.status === 'Open'
+                ? `<button class="btn btn-sm btn-outline-success mb-1" onclick="resolveTicket(${ticket.id})">Selesaikan ✔️</button>`
+                : ``;
+
+            actionButton += ` <button class="btn btn-sm btn-outline-danger mb-1" onclick="deleteTicket(${ticket.id})">Hapus 🗑️</button>`;
+
+            const row = `<tr>
+                <td>${ticket.id}</td>
+                <td>${ticket.user_id}</td>
+                <td>${ticket.judul_masalah}</td>
+                <td>${statusBadge}</td>
+                <td>${actionButton}</td>
+            </tr>`;
+            tableBody.innerHTML += row;
+        });
+    }
+
+    // 2. Fungsi CREATE
+    document.getElementById('ticketForm').addEventListener('submit', function(e) {
         e.preventDefault(); 
         
+        const tickets = getTickets();
+        // Buat ID baru yang berurutan
+        const newId = tickets.length > 0 ? Math.max(...tickets.map(t => t.id)) + 1 : 1;
+
         const newTicket = {
+            id: newId,
             user_id: document.getElementById('userId').value,
             judul_masalah: document.getElementById('judul').value,
-            deskripsi: document.getElementById('deskripsi').value
+            deskripsi: document.getElementById('deskripsi').value,
+            status: 'Open'
         };
 
-        try {
-            const response = await fetch(apiUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(newTicket)
-            });
+        tickets.push(newTicket);
+        saveTickets(tickets);
 
-            if(response.ok) {
-                document.getElementById('ticketForm').reset(); // Kosongkan form
-                loadTickets(); // Refresh tabel otomatis
-            }
-        } catch (error) {
-            console.error('Gagal mengirim tiket:', error);
-        }
+        document.getElementById('ticketForm').reset(); 
+        loadTickets(); 
     });
 
-    // 3. Fungsi MENYELESAIKAN tiket (UPDATE)
-    async function resolveTicket(id) {
+    // 3. Fungsi UPDATE
+    function resolveTicket(id) {
         if(confirm('Yakin ingin menandai tiket ini sebagai selesai?')) {
-            try {
-                const response = await fetch(`${apiUrl}/${id}`, {
-                    method: 'PUT'
-                });
-
-                if(response.ok) {
-                    loadTickets(); // Refresh tabel otomatis
-                }
-            } catch (error) {
-                console.error('Gagal update tiket:', error);
+            const tickets = getTickets();
+            const ticketIndex = tickets.findIndex(t => t.id === id);
+            if(ticketIndex > -1) {
+                tickets[ticketIndex].status = 'Resolved';
+                saveTickets(tickets);
+                loadTickets();
             }
         }
     }
 
-    // 4. Fungsi MENGHAPUS tiket (DELETE)
-    async function deleteTicket(id) {
+    // 4. Fungsi DELETE
+    function deleteTicket(id) {
         if(confirm('Yakin ingin menghapus tiket ini secara permanen?')) {
-            try {
-                const response = await fetch(`${apiUrl}/${id}`, {
-                    method: 'DELETE'
-                });
-
-                if(response.ok) {
-                    loadTickets(); // Refresh tabel otomatis
-                }
-            } catch (error) {
-                console.error('Gagal menghapus tiket:', error);
-            }
+            let tickets = getTickets();
+            tickets = tickets.filter(t => t.id !== id);
+            saveTickets(tickets);
+            loadTickets();
         }
     }
 
-    // Panggil fungsi tampilkan tabel saat halaman pertama kali dibuka
+    // Panggil fungsi saat halaman dibuka
     loadTickets();
 </script>
 
