@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Ticketing IT Support</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<div class="container mt-5">
+    <h2 class="text-center mb-4">Sistem Ticketing IT Support</h2>
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card p-3 shadow-sm mb-4">
+                <h4>Buat Tiket Baru</h4>
+                <form id="ticketForm">
+                    <div class="mb-3">
+                        <label class="form-label">User ID</label>
+                        <input type="number" class="form-control" id="userId" placeholder="Contoh: 1" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Judul Masalah</label>
+                        <input type="text" class="form-control" id="judul" placeholder="Contoh: WiFi Mati" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Deskripsi</label>
+                        <textarea class="form-control" id="deskripsi" rows="3" placeholder="Jelaskan detail masalahnya..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Kirim Tiket</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="card p-3 shadow-sm">
+                <h4>Daftar Tiket Masuk</h4>
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover mt-2">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID</th>
+                                <th>User ID</th>
+                                <th>Judul</th>
+                                <th>Status</th>
+                                <th>Aksi</th> </tr>
+                        </thead>
+                        <tbody id="ticketTableBody">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // URL API Backend kita
+    const apiUrl = 'http://localhost:3000/api/tickets';
+
+    // 1. Fungsi MENGAMBIL dan MENAMPILKAN data tiket (READ)
+    async function loadTickets() {
+        try {
+            const response = await fetch(apiUrl);
+            const data = await response.json();
+            const tableBody = document.getElementById('ticketTableBody');
+            
+            // Kosongkan tabel sebelum diisi data baru
+            tableBody.innerHTML = ''; 
+
+            data.data.forEach(ticket => {
+                // Atur warna badge berdasarkan status
+                let statusBadge = ticket.status === 'Open' 
+                    ? `<span class="badge bg-warning text-dark">Open</span>` 
+                    : `<span class="badge bg-success">Resolved</span>`;
+
+                // Buat tombol Selesaikan (Hanya muncul jika status masih Open)
+                let actionButton = ticket.status === 'Open'
+                    ? `<button class="btn btn-sm btn-outline-success mb-1" onclick="resolveTicket(${ticket.id})">Selesaikan ✔️</button>`
+                    : ``;
+
+                // Tambahkan tombol Hapus di sebelah tombol Selesaikan (muncul di semua status)
+                actionButton += ` <button class="btn btn-sm btn-outline-danger mb-1" onclick="deleteTicket(${ticket.id})">Hapus 🗑️</button>`;
+
+                // Rangkai baris HTML untuk dimasukkan ke tabel
+                const row = `<tr>
+                    <td>${ticket.id}</td>
+                    <td>${ticket.user_id}</td>
+                    <td>${ticket.judul_masalah}</td>
+                    <td>${statusBadge}</td>
+                    <td>${actionButton}</td>
+                </tr>`;
+                tableBody.innerHTML += row;
+            });
+        } catch (error) {
+            console.error('Gagal memuat tiket:', error);
+        }
+    }
+
+    // 2. Fungsi MENAMBAH tiket baru (CREATE)
+    document.getElementById('ticketForm').addEventListener('submit', async function(e) {
+        e.preventDefault(); 
+        
+        const newTicket = {
+            user_id: document.getElementById('userId').value,
+            judul_masalah: document.getElementById('judul').value,
+            deskripsi: document.getElementById('deskripsi').value
+        };
+
+        try {
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(newTicket)
+            });
+
+            if(response.ok) {
+                document.getElementById('ticketForm').reset(); // Kosongkan form
+                loadTickets(); // Refresh tabel otomatis
+            }
+        } catch (error) {
+            console.error('Gagal mengirim tiket:', error);
+        }
+    });
+
+    // 3. Fungsi MENYELESAIKAN tiket (UPDATE)
+    async function resolveTicket(id) {
+        if(confirm('Yakin ingin menandai tiket ini sebagai selesai?')) {
+            try {
+                const response = await fetch(`${apiUrl}/${id}`, {
+                    method: 'PUT'
+                });
+
+                if(response.ok) {
+                    loadTickets(); // Refresh tabel otomatis
+                }
+            } catch (error) {
+                console.error('Gagal update tiket:', error);
+            }
+        }
+    }
+
+    // 4. Fungsi MENGHAPUS tiket (DELETE)
+    async function deleteTicket(id) {
+        if(confirm('Yakin ingin menghapus tiket ini secara permanen?')) {
+            try {
+                const response = await fetch(`${apiUrl}/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if(response.ok) {
+                    loadTickets(); // Refresh tabel otomatis
+                }
+            } catch (error) {
+                console.error('Gagal menghapus tiket:', error);
+            }
+        }
+    }
+
+    // Panggil fungsi tampilkan tabel saat halaman pertama kali dibuka
+    loadTickets();
+</script>
+
+</body>
+</html>
